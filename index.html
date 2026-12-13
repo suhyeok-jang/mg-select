@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="MG-Select: A verifier-free test-time scaling framework for Vision-Language-Action models that uses condition-masking distributional confidence for Best-of-N action selection.">
+  <meta name="keywords" content="MG-Select, VLA, Vision-Language-Action, Test-Time Scaling, Robot Manipulation, ICLR 2026">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>MG-Select: Verifier-free Test-Time Sampling for Vision-Language-Action Models</title>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="MG-Select: Verifier-free Test-Time Sampling for VLAs">
+  <meta property="og:description" content="A masking distribution-guided test-time scaling method that improves VLA precision without external verifiers.">
+  <meta property="og:type" content="website">
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro"
+        rel="stylesheet">
+
+  <!-- Bulma + icons (Nerfies / robocurate template) -->
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <link rel="stylesheet"
+        href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+
+  <!-- MathJax -->
+  <script>
+    MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<!-- =============================================================
+     1. Hero / Title
+     ============================================================= -->
+<section class="hero hero-tight">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <div class="venue-badge">
+            Published as a conference paper at <strong>ICLR 2026</strong>
+          </div>
+
+          <h1 class="title is-1 publication-title">
+            Verifier-free Test-Time Sampling<br>
+            for Vision-Language-Action Models
+          </h1>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">
+              <a href="https://suhyeok-jang.github.io/" target="_blank" rel="noopener">Suhyeok Jang</a><sup>1</sup>,</span>
+            <span class="author-block">
+              <a href="https://kingdy2002.github.io/" target="_blank" rel="noopener">Dongyoung Kim</a><sup>1,3</sup>,</span>
+            <span class="author-block">
+              <a href="https://changyeon.site/" target="_blank" rel="noopener">Changyeon Kim</a><sup>1</sup>,</span>
+            <span class="author-block">
+              Youngsuk Kim<sup>2</sup>,</span>
+            <span class="author-block">
+              <a href="https://alinlab.kaist.ac.kr/shin.html" target="_blank" rel="noopener">Jinwoo Shin</a><sup>1,3</sup></span>
+          </div>
+
+          <div class="is-size-5 publication-authors" style="margin-top:6px;">
+            <span class="author-block"><sup>1</sup>KAIST,</span>
+            <span class="author-block"><sup>2</sup>Seoul National University,</span>
+            <span class="author-block"><sup>3</sup>RLWRLD</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <!-- Paper (OpenReview) -->
+              <span class="link-block">
+                <a href="https://openreview.net/forum?id=UD4Rw8MOEK" target="_blank" rel="noopener"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <!-- arXiv -->
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2510.05681" target="_blank" rel="noopener"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <!-- Code -->
+              <span class="link-block">
+                <a href="https://github.com/suhyeok-jang/MG-Select" target="_blank" rel="noopener"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span>
+                  <span>Code</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     2. TL;DR (compact highlighted one-liner)
+     ============================================================= -->
+<section class="section tldr-section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <div class="tldr-box">
+          <span class="tldr-tag">TL;DR</span>
+          <p>
+            We propose a <strong>masking distribution&#8209;guided</strong> test-time scaling method to improve the precision of VLAs in robotic manipulation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     2b. Teaser (Figure 1)
+     ============================================================= -->
+<section class="section teaser-section">
+  <div class="container is-max-desktop has-text-centered">
+  <img src="static/images/overview.png"
+         alt="Overview of MG-Select"
+         class="teaser-img">
+  </div>
+</section>
+
+<!-- =============================================================
+     3. Abstract
+     ============================================================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Vision-Language-Action models (VLAs) excel at robot control but their <em>single-inference</em>, greedy-decoding paradigm bottlenecks high-precision manipulation. Existing test-time scaling approaches rely on <em>external verifiers</em> that require additional training and fail to generalize to unseen conditions.
+          </p>
+          <p>
+            We propose <span class="mgselect">Masking Distribution Guided Selection (MG-Select)</span>, a verifier-free test-time scaling framework that uses KL divergence from a <strong>condition-masking reference distribution</strong> as a Best-of-N confidence signal. The reference is produced by the same VLA with randomly masked states and language conditions. A joint training strategy that applies dropout to state and language conditions further sharpens the reference at test time.
+          </p>
+          <p>
+            Our experiments demonstrate that <span class="mgselect">MG-Select</span> consistently improves state-of-the-art VLAs across diverse simulation and real-world pick-and-place benchmarks, <em>without any additional training or external module</em> at inference.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     4. Key Results (3 headline stats)
+     ============================================================= -->
+<section class="section has-background-light">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Key Results</h2>
+        <p class="content" style="margin-bottom:2rem;">
+          <span class="mgselect">MG-Select</span> achieves substantial gains over greedy decoding across simulation and real-world benchmarks, without any external verifier.
+        </p>
+      </div>
+    </div>
+    <div class="columns is-centered is-multiline stats-row">
+      <div class="column is-4 has-text-centered">
+        <div class="stat-card">
+          <div class="stat-number">+168%</div>
+          <div class="stat-label">RoboCasa pick-and-place (30 demos)</div>
+        </div>
+      </div>
+      <div class="column is-4 has-text-centered">
+        <div class="stat-card">
+          <div class="stat-number">+28%</div>
+          <div class="stat-label">Real-world in-distribution</div>
+        </div>
+      </div>
+      <div class="column is-4 has-text-centered">
+        <div class="stat-card">
+          <div class="stat-number">+35%</div>
+          <div class="stat-label">Real-world out-of-distribution</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     5. Method
+     ============================================================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Method</h2>
+
+        <!-- 5.1 Motivation -->
+        <div class="method-step">
+          <p class="step-title">1.&ensp;Motivation</p>
+          <div class="content has-text-justified">
+            <p>
+              VLAs have shown remarkable performance in robot control, yet they remain fundamentally limited on tasks that demand high precision. Even after extensive pre-training, they often fail on fine-grained manipulation such as grasping or object placement. This precision gap is especially problematic for real-world applications where <em>millimeter-level accuracy</em> can decide task success.
+            </p>
+            <p>
+              A natural remedy, inspired by Test-Time Scaling (TTS) in LLMs, is <em>repeated sampling + Best-of-N selection</em>. Prior work pairs sampling with an <strong>external verifier</strong> trained via reinforcement learning on robotic data, which introduces two significant drawbacks: (i) it adds substantial training cost and deployment complexity, and (ii) the learned verifiers fail to generalize to unseen task prompts or objects, limiting broader applicability.
+            </p>
+            <p>
+              Our goal is therefore a TTS framework that leverages the <strong>model's internal properties</strong>, with no extra training and no external modules.
+            </p>
+          </div>
+        </div>
+
+        <!-- 5.2 Condition-Masking Distributional Confidence -->
+        <div class="method-step">
+          <p class="step-title">2.&ensp;Condition-Masking Distributional Confidence</p>
+          <div class="content has-text-justified">
+            <p>
+              Naive likelihood-based Best-of-N often fails because VLAs fine-tuned on the target task produce <em>overly concentrated</em> action token distributions, causing multiple samples to collapse to the same action. Instead, we compute a confidence score via the <strong>KL divergence</strong> between the predicted distribution and a <strong>reference distribution that represents uncertainty</strong>. Intuitively, actions that deviate most from an uncertainty-aware reference are the most confident.
+            </p>
+            <p>
+              We build that reference using the same VLA, but with specific input modalities masked, approximating failure modes where essential conditions are ignored. We consider three variants:
+            </p>
+            <div class="equation-block">
+              <div class="eq-row">
+                <span class="eq-label">Text-masking:</span>
+                <span class="eq-body">$\mathrm{KL}_{\text{text}} = \mathrm{KL}\big(\pi_\theta(\cdot \mid o_t, q_t, \varnothing, a_{&lt;i}) \,\|\, \pi_\theta(\cdot \mid o_t, q_t, I, a_{&lt;i})\big)$</span>
+              </div>
+              <div class="eq-row">
+                <span class="eq-label">State-masking:</span>
+                <span class="eq-body">$\mathrm{KL}_{\text{state}} = \mathrm{KL}\big(\pi_\theta(\cdot \mid o_t, \varnothing, I, a_{&lt;i}) \,\|\, \pi_\theta(\cdot \mid o_t, q_t, I, a_{&lt;i})\big)$</span>
+              </div>
+              <div class="eq-row">
+                <span class="eq-label">Both:</span>
+                <span class="eq-body">$\mathrm{KL}_{\text{both}} = \mathrm{KL}\big(\pi_\theta(\cdot \mid o_t, \varnothing, \varnothing, a_{&lt;i}) \,\|\, \pi_\theta(\cdot \mid o_t, q_t, I, a_{&lt;i})\big)$</span>
+              </div>
+            </div>
+            <p>
+              Token-wise KL is aggregated into an action-level confidence $C_{\tilde{a}} = \sum_{i \in \mathcal{I}} \mathrm{KL}(Q_i \,\|\, P_i)$, and the final action is selected via Best-of-N:
+            </p>
+            <div class="equation-center">
+              $a^{\ast} = \arg\max_{\tilde{a}^{(n)} \in \tilde{\mathcal{A}}} C_{\tilde{a}^{(n)}}$
+            </div>
+            <p>
+              The optimal masking variant depends on the environment: <em>state-masking</em> works best on benchmarks that are single-task pick-and-place (e.g., SIMPLER-WidowX), while <em>text-masking</em> dominates on multi-task environments (e.g., RoboCasa) where instructions are indispensable.
+            </p>
+          </div>
+        </div>
+
+        <!-- 5.3 Joint Training Strategy -->
+        <div class="method-step">
+          <p class="step-title">3.&ensp;Joint Training Strategy</p>
+          <div class="content has-text-justified">
+            <p>
+              Standard VLAs are not trained to see masked inputs, so directly feeding a masked condition yields degenerate distributions. We augment fine-tuning with all four masking variants:
+            </p>
+            <div class="variant-list">
+              <span class="variant-chip">(i) all-condition $(q_t, I)$</span>
+              <span class="variant-chip">(ii) text-masking $(q_t, \varnothing)$</span>
+              <span class="variant-chip">(iii) state-masking $(\varnothing, I)$</span>
+              <span class="variant-chip">(iv) both-masking $(\varnothing, \varnothing)$</span>
+            </div>
+            <p>
+              Dropout over $q_t$ and $I$ is applied during training. The resulting VLA, denoted <strong><span class="mgselect">MG-Select</span>*</strong>, matches standard-fine-tuning performance <em>and</em> produces meaningful condition-masking references at test time, yielding a stronger confidence signal and further amplifying MG-Select's gains.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     6. Qualitative Results (2-column × 2-row video grid)
+     ============================================================= -->
+<section class="section has-background-light">
+  <div class="container is-max-desktop">
+  <h2 class="title is-3 has-text-centered">Qualitative Results</h2>
+    <p class="content has-text-centered" style="max-width:760px; margin:0 auto 2rem;">
+      <span class="mgselect">MG-Select</span> produces high-precision actions at the critical moments, grasping and releasing, where the base policy often fails.
+    </p>
+    <div class="qual-stage">
+
+      <!-- Column 1: Grasping -->
+      <div class="qual-col">
+        <div class="qual-header">Grasping sponge from box</div>
+
+        <div class="qual-row">
+          <div class="qual-sublabel">&pi;<sub>0</sub>-FAST-DROID (base model)</div>
+          <div class="qual-video">
+            <video autoplay muted loop playsinline preload="metadata">
+              <source src="static/videos/grasp_base.mp4" type="video/mp4">
+              Your browser does not support video playback.
+            </video>
+          </div>
+        </div>
+
+        <div class="qual-row ours">
+          <div class="qual-sublabel">&pi;<sub>0</sub>-FAST-DROID + <span class="mgselect">Ours</span></div>
+          <div class="qual-video">
+            <video autoplay muted loop playsinline preload="metadata">
+              <source src="static/videos/grasp_ours.mp4" type="video/mp4">
+            </video>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Releasing -->
+      <div class="qual-col">
+        <div class="qual-header">Releasing sponge to bowl</div>
+
+        <div class="qual-row">
+          <div class="qual-sublabel">&pi;<sub>0</sub>-FAST-DROID (base model)</div>
+          <div class="qual-video">
+            <video autoplay muted loop playsinline preload="metadata">
+              <source src="static/videos/release_base.mp4" type="video/mp4">
+            </video>
+          </div>
+        </div>
+
+        <div class="qual-row ours">
+          <div class="qual-sublabel">&pi;<sub>0</sub>-FAST-DROID + <span class="mgselect">Ours</span></div>
+          <div class="qual-video">
+            <video autoplay muted loop playsinline preload="metadata">
+              <source src="static/videos/release_ours.mp4" type="video/mp4">
+            </video>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  <p class="qual-caption">
+      Real-world <em>"Box to Bowl"</em>  task on the Franka Research 3.
+    </p>
+  </div>
+</section>
+
+<!-- =============================================================
+     7. Efficient Deployment (Figure 3 + Table 5(b))
+     ============================================================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Efficient Deployment</h2>
+        <div class="content has-text-justified">
+          <p>
+            Since <span class="mgselect">MG-Select</span> generates $N$ candidate actions in parallel, a naive implementation repeats the expensive <em>prefill</em> step $N$ times. This is particularly critical for VLAs, which re-prefill at every timestep to condition on the current observation.
+          </p>
+          <p>
+            We design a <strong>single-prefill deployment</strong> that shares one prefill across all $N$ candidates before decoding. With $N=4$, this gives a <strong>45% latency reduction</strong> compared to vanilla MG-Select, keeping inference time comparable to single-action inference across different candidate sizes.
+          </p>
+        </div>
+
+        <div class="efficiency-grid">
+          <!-- Left: Latency figure -->
+          <figure>
+          <img src="static/images/prefill_optimization.PNG"
+                 alt="Inference latency comparison on LIBERO-Object"
+                 class="fig-img">
+            <figcaption class="figure-caption">
+              <strong>Figure 3.</strong> Inference latency on LIBERO-Object. <span class="mgselect">MG-Select</span> with single prefill stays near-flat as $N$ grows, while vanilla <span class="mgselect">MG-Select</span> scales super-linearly.
+            </figcaption>
+          </figure>
+
+          <!-- Right: Table 5(b), Number of candidates -->
+          <div>
+            <p class="result-caption"><strong>Table 5 (b).</strong> Effect of candidate count $N$ on RoboCasa (100 demos). Gains saturate quickly, and $N=4$ already captures most of the improvement.</p>
+            <div class="table-wrap">
+              <table class="results-table compact">
+                <thead>
+                  <tr>
+                    <th>$N$</th>
+                    <th>PnP</th>
+                    <th>All</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1</td><td>27.6</td><td>43.8</td></tr>
+                  <tr><td>2</td><td>30.0</td><td>46.2</td></tr>
+                  <tr class="highlight"><td><strong>4</strong></td><td><strong>31.0</strong></td><td><strong>48.1</strong></td></tr>
+                  <tr><td>8</td><td>30.0</td><td>46.9</td></tr>
+                  <tr><td>16</td><td>30.7</td><td>46.1</td></tr>
+                  <tr><td>32</td><td>31.0</td><td>46.6</td></tr>
+                  <tr><td>64</td><td>33.3</td><td>48.4</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     8. Benchmark Results
+         (1) RoboCasa  (2) Real-World  (3) SIMPLER-WidowX  (4) CALVIN
+     ============================================================= -->
+<section class="section has-background-light">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Benchmark Results</h2>
+    <p class="content has-text-centered" style="margin-bottom:2rem; max-width:720px; margin-left:auto; margin-right:auto;">
+      <span class="mgselect">MG-Select</span> consistently improves state-of-the-art VLAs across <strong>simulation</strong>, <strong>real-world Franka experiments</strong>, a <strong>real-to-sim</strong> evaluation, and a <strong>long-horizon zero-shot</strong> benchmark, all without any external verifier.
+    </p>
+
+    <!-- (1) RoboCasa -->
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h3 class="title is-4">(1)&ensp;RoboCasa, pick-and-place precision</h3>
+        <ul class="bench-caption">
+          <li>8 pick-and-place tasks (of 24 kitchen tasks), trained with 30, 100, and 300 demonstrations.</li>
+          <li><span class="mgselect">MG-Select</span>* yields the largest gains in the low-data regime, +168% relative on PnP at 30 demos.</li>
+        </ul>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th rowspan="2">Model</th>
+                <th colspan="2">30 Demos</th>
+                <th colspan="2">100 Demos</th>
+                <th colspan="2">300 Demos</th>
+              </tr>
+              <tr>
+                <th>PnP</th><th>All</th>
+                <th>PnP</th><th>All</th>
+                <th>PnP</th><th>All</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>GR00T N1</td>
+                <td>0.4</td><td>17.4</td>
+                <td>2.2</td><td>32.1</td>
+                <td>22.6</td><td>49.6</td>
+              </tr>
+              <tr>
+                <td>&pi;<sub>0</sub>-FAST&dagger;</td>
+                <td>5.3</td><td>30.9</td>
+                <td>17.0</td><td>40.2</td>
+                <td>43.2</td><td>61.2</td>
+              </tr>
+              <tr>
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span></td>
+                <td>7.2</td><td>32.0</td>
+                <td>22.6</td><td>43.7</td>
+                <td>46.5</td><td>61.3</td>
+              </tr>
+              <tr class="highlight">
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span>*</td>
+                <td><strong>14.2</strong></td><td><strong>34.6</strong></td>
+                <td><strong>31.0</strong></td><td><strong>48.1</strong></td>
+                <td><strong>46.9</strong></td><td><strong>62.9</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-footnote">* denotes additional joint training before test-time scaling.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- (2) Real-World -->
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h3 class="title is-4">(2)&ensp;Real-World, Franka Research 3</h3>
+        <ul class="bench-caption">
+          <li>7-DoF Franka arm with &pi;<sub>0</sub>-FAST-DROID, tested on in-distribution (seen objects) and out-of-distribution (unseen objects) pick-and-place tasks.</li>
+          <li><span class="mgselect">MG-Select</span>* gives +28% on ID tasks and +35% on OOD tasks, confirming real-world gains beyond simulation.</li>
+        </ul>
+
+        <p class="result-caption"><strong>Table 4.</strong> In-distribution: 60 demos per task, 24 trials (4 objects × 6 trials) per task.</p>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Box&rarr;Bowl</th>
+                <th>Box&rarr;Plate</th>
+                <th>Basket&rarr;Bowl</th>
+                <th>Plate&rarr;Basket</th>
+                <th>Avg.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>&pi;<sub>0</sub>-FAST-DROID</td>
+                <td>41.7</td><td>37.5</td><td>45.8</td><td>25.0</td><td>37.5</td>
+              </tr>
+              <tr class="highlight">
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span>*</td>
+                <td><strong>58.3</strong></td><td><strong>54.2</strong></td><td><strong>50.0</strong></td><td><strong>29.2</strong></td><td><strong>47.9</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-footnote">* denotes additional joint training before test-time scaling.</p>
+        </div>
+
+        <p class="result-caption"><strong>Table 3.</strong> Out-of-distribution: unseen objects, 16 trials per task.</p>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Pick up Tape</th>
+                <th>Take Cup out of Bowl</th>
+                <th>Avg.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>&pi;<sub>0</sub>-FAST-DROID</td>
+                <td>56.3</td><td>50.0</td><td>53.1</td>
+              </tr>
+              <tr class="highlight">
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span></td>
+                <td><strong>68.8</strong></td><td><strong>75.0</strong></td><td><strong>71.9</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- (3) SIMPLER-WidowX -->
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h3 class="title is-4">(3)&ensp;SIMPLER-WidowX, real-to-sim evaluation</h3>
+        <ul class="bench-caption">
+          <li>&pi;<sub>0</sub>-FAST trained on BridgeData V2, evaluated on 4 SIMPLER pick-and-place tasks in a real-to-sim setting.</li>
+          <li><span class="mgselect">MG-Select</span>* raises average success from 46.9 to <strong>50.3</strong>, the highest among all compared VLAs.</li>
+        </ul>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Spoon on Towel</th>
+                <th>Carrot on Plate</th>
+                <th>Stack Cubes</th>
+                <th>Eggplant in Basket</th>
+                <th>Avg.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>RT-1-X</td><td>0.0</td><td>4.2</td><td>0.0</td><td>0.0</td><td>1.1</td></tr>
+              <tr><td>Octo</td><td>12.5</td><td>8.3</td><td>0.0</td><td>43.1</td><td>16.0</td></tr>
+              <tr><td>RoboVLM</td><td>29.2</td><td>25.0</td><td>12.5</td><td>58.3</td><td>31.3</td></tr>
+              <tr><td>SpatialVLA</td><td>16.7</td><td>25.0</td><td>29.2</td><td><strong>100.0</strong></td><td>42.7</td></tr>
+              <tr>
+                <td>&pi;<sub>0</sub>-FAST&dagger;</td>
+                <td>66.7</td><td>70.8</td><td>41.7</td><td>8.3</td><td>46.9</td>
+              </tr>
+              <tr class="highlight">
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span>*</td>
+                <td><strong>69.4</strong></td><td><strong>75.0</strong></td><td><strong>43.1</strong></td><td>13.9</td><td><strong>50.3</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-footnote">* denotes additional joint training before test-time scaling.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- (4) CALVIN -->
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h3 class="title is-4">(4)&ensp;CALVIN, long-horizon zero-shot generalization</h3>
+        <ul class="bench-caption">
+          <li>&pi;<sub>0</sub>-FAST trained on environments A, B, and C, zero-shot evaluated on novel environment D (ABC&rarr;D) over 1,000 instruction chains across 34 tasks.</li>
+          <li><span class="mgselect">MG-Select</span>* improves success at every chain depth (1&ndash;5 steps), raising average chain length from 3.69 to <strong>3.86</strong>.</li>
+        </ul>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th rowspan="2">Model</th>
+                <th rowspan="2">Task</th>
+                <th colspan="5">Tasks Completed in a Row (%)</th>
+                <th rowspan="2">Avg. Len (&uarr;)</th>
+              </tr>
+              <tr>
+                <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>&pi;<sub>0</sub>-FAST&dagger;</td>
+                <td>ABC&rarr;D</td>
+                <td>96.0</td><td>85.8</td><td>74.4</td><td>62.4</td><td>50.6</td>
+                <td>3.69</td>
+              </tr>
+              <tr class="highlight">
+                <td>&nbsp;&nbsp;+ <span class="mgselect">MG-Select</span>*</td>
+                <td>ABC&rarr;D</td>
+                <td><strong>96.9</strong></td><td><strong>88.0</strong></td><td><strong>77.8</strong></td><td><strong>67.6</strong></td><td><strong>55.8</strong></td>
+                <td><strong>3.86</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-footnote">* denotes additional joint training before test-time scaling.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================
+     9. BibTeX
+     ============================================================= -->
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">BibTeX</h2>
+        <div class="bibtex-wrap">
+          <button class="copy-btn" onclick="copyBibtex(this)" aria-label="Copy BibTeX">Copy</button>
+<pre id="bibtex">@inproceedings{jang2026verifierfree,
+  title     = {Verifier-free Test-Time Sampling for Vision-Language-Action Models},
+  author    = {Suhyeok Jang and Dongyoung Kim and Changyeon Kim and Youngsuk Kim and Jinwoo Shin},
+  booktitle = {The Fourteenth International Conference on Learning Representations},
+  year      = {2026},
+  url       = {https://openreview.net/forum?id=UD4Rw8MOEK}
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content" style="text-align:center;">
+          <p>
+            Template based on the <a href="https://github.com/nerfies/nerfies.github.io" target="_blank" rel="noopener">Nerfies</a> project page (CC BY-SA 4.0).
+            Source code: <a href="https://github.com/suhyeok-jang/MG-Select" target="_blank" rel="noopener">GitHub</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="static/js/main.js"></script>
+</body>
+</html>
